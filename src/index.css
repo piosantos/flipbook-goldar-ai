@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom application design tokens and overrides */
+:root {
+  --bg: #fff7f7;
+  --paper: #ffffff;
+  --paper-soft: #fffafa;
+  --ink: #2b1f25;
+  --muted: #6b5962;
+  --accent: #b91f2f;
+  --accent-2: #ff6b6b;
+  --accent-3: #245b87;
+  --line: #ead5d9;
+  --success: #147a4d;
+}
+
+.dark {
+  --bg: #1b1115;
+  --paper: #241820;
+  --paper-soft: #2d1d26;
+  --ink: #fff4f6;
+  --muted: #d3bfc7;
+  --accent: #ff6b7a;
+  --accent-2: #ff8f8f;
+  --accent-3: #8fc9ff;
+  --line: #503540;
+}
+
+body {
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+@keyframes flipIn {
+  from { opacity: 0.05; transform: rotateY(-10deg) translateX(10px); }
+  to { opacity: 1; transform: rotateY(0) translateX(0); }
+}
+
+.page-flip-anim {
+  animation: flipIn 0.35s ease both;
+}
+
+/* Custom visual styling */
+.drop-red {
+  background: radial-gradient(circle at 35% 35%, #ff8c8c, var(--accent) 62%, #7d1020);
+}
+
+.drop-agglutinated {
+  background:
+    radial-gradient(circle at 28% 25%, #57101a 0 5px, transparent 6px),
+    radial-gradient(circle at 68% 44%, #57101a 0 5px, transparent 6px),
+    radial-gradient(circle at 42% 70%, #57101a 0 5px, transparent 6px),
+    radial-gradient(circle at 35% 35%, #ff8c8c, var(--accent) 62%, #7d1020);
+}
+
+/* Print optimizations */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
