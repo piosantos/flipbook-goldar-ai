@@ -25,13 +25,34 @@ const TOPIC_KEYWORDS = [
 
 const MEDICAL_BOUNDARY_RE = /\b(diagnosis|diagnosa|obat|terapi|pengobatan|darurat|emergency|sakit|penyakit|gejala|pasien saya|hasil lab|hamil|kehamilan|janin|transfusi nyata|rumah sakit|dokter|dosis)\b/i;
 
-function json(statusCode, body) {
+function getSecureHeaders(headers = {}) {
+  const allowedOrigin = process.env.ALLOWED_ORIGIN;
+  const requestOrigin = headers.origin || headers.Origin;
+
+  let responseOrigin = "";
+  if (allowedOrigin && requestOrigin === allowedOrigin) {
+    responseOrigin = allowedOrigin;
+  } else if (!allowedOrigin) {
+    responseOrigin = "http://localhost:5173";
+  } else {
+    return {
+      statusCode: 403,
+      body: JSON.stringify({ error: "Access Denied: Origin verification check failed." })
+    };
+  }
+
+  return {
+    "Access-Control-Allow-Origin": responseOrigin,
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Content-Type": "application/json"
+  };
+}
+
+function json(statusCode, body, secureHeaders) {
   return {
     statusCode,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": process.env.ALLOWED_ORIGIN || "*"
-    },
+    headers: secureHeaders,
     body: JSON.stringify(body)
   };
 }
@@ -65,15 +86,16 @@ function scopedResponse(title, shortAnswer, explanation, check) {
 }
 
 export async function handler(event) {
+  const secureHeaders = getSecureHeaders(event.headers || {});
+  if (secureHeaders.statusCode) {
+    return secureHeaders;
+  }
+
   // Handle CORS preflight options request
   if (event.httpMethod === "OPTIONS") {
     return {
       statusCode: 200,
-      headers: {
-        "Access-Control-Allow-Origin": process.env.ALLOWED_ORIGIN || "*",
-        "Access-Control-Allow-Headers": "Content-Type",
-        "Access-Control-Allow-Methods": "POST, OPTIONS"
-      },
+      headers: secureHeaders,
       body: ""
     };
   }
@@ -81,7 +103,7 @@ export async function handler(event) {
   if (event.httpMethod !== "POST") {
     return {
       statusCode: 405,
-      headers: { "Access-Control-Allow-Origin": process.env.ALLOWED_ORIGIN || "*" },
+      headers: secureHeaders,
       body: JSON.stringify({ error: "Method Not Allowed" })
     };
   }
@@ -100,7 +122,7 @@ export async function handler(event) {
         "Saya bisa membantu menjelaskan konsep biologi golongan darah, tetapi tidak bisa memberi keputusan medis.",
         "Untuk transfusi nyata, kehamilan, diagnosis, hasil laboratorium pribadi, gejala, atau pengobatan, keputusan harus dibuat oleh tenaga kesehatan dengan pemeriksaan lengkap. Dalam flipbook ini kita hanya memakai model edukatif untuk memahami antigen, antibodi, Rh, dan kecocokan dasar sel darah merah.",
         "Untuk latihan aman, ubah pertanyaan menjadi konsep umum. Contoh: mengapa Rh− dan Rh+ penting dalam pembelajaran imunologi?"
-      ));
+      ), secureHeaders);
     }
 
     const quickActionWithoutQuestion = ["simplify", "quiz", "case"].includes(action) && !studentQuestion;
@@ -110,7 +132,7 @@ export async function handler(event) {
         "Pertanyaan itu berada di luar ruang lingkup Tutor Golongan Darah.",
         "Tutor ini tidak berfungsi sebagai chatbot umum. Saya hanya menjawab topik ABO, Rh, antigen, antibodi, aglutinasi, genetika dasar golongan darah, uji darah edukatif, dan model sederhana kecocokan transfusi sel darah merah.",
         "Coba tanyakan: apa perbedaan antigen A, antigen B, dan RhD?"
-      ));
+      ), secureHeaders);
     }
 
     const userPrompt = `
@@ -140,7 +162,7 @@ Return valid JSON only with these exact string fields:
       return json(500, {
         error: "missing_model_token",
         message: "Tutor AI belum dikonfigurasi di server."
-      });
+      }, secureHeaders);
     }
 
     const response = await fetch(HF_API_URL, {
@@ -175,7 +197,7 @@ Return valid JSON only with these exact string fields:
         explanation: truncate(parsed.explanation || "", 1600),
         check: truncate(parsed.check || "", 500),
         boundary: truncate(parsed.boundary || "Gunakan untuk pembelajaran, bukan keputusan medis.", 500)
-      });
+      }, secureHeaders);
     } catch (parseError) {
       // Fallback if parsing fails but content is raw text
       return json(200, {
@@ -184,12 +206,12 @@ Return valid JSON only with these exact string fields:
         explanation: truncate(content, 1200),
         check: "Coba ringkas kembali dengan bahasamu sendiri.",
         boundary: "Gunakan untuk pembelajaran, bukan keputusan medis."
-      });
+      }, secureHeaders);
     }
   } catch (error) {
     return json(500, {
       error: "tutor_error",
       message: "Tutor AI sedang tidak tersedia. Gunakan respons offline atau coba lagi nanti."
-    });
+    }, secureHeaders);
   }
 }

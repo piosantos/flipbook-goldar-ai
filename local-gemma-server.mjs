@@ -35,14 +35,38 @@ const TOPIC_KEYWORDS = [
 
 const MEDICAL_BOUNDARY_RE = /\b(diagnosis|diagnosa|obat|terapi|pengobatan|darurat|emergency|sakit|penyakit|gejala|pasien saya|hasil lab|hamil|kehamilan|janin|transfusi nyata|rumah sakit|dokter|dosis)\b/i;
 
-function json(res, status, data) {
-  res.writeHead(status, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Access-Control-Allow-Origin": "*",
+function getSecureHeaders(headers = {}) {
+  const allowedOrigin = process.env.ALLOWED_ORIGIN;
+  const requestOrigin = headers.origin || headers.Origin;
+
+  let responseOrigin = "";
+  if (allowedOrigin && requestOrigin === allowedOrigin) {
+    responseOrigin = allowedOrigin;
+  } else if (!allowedOrigin) {
+    responseOrigin = "http://localhost:5173";
+  } else {
+    return {
+      statusCode: 403,
+      body: JSON.stringify({ error: "Access Denied: Origin verification check failed." })
+    };
+  }
+
+  return {
+    "Access-Control-Allow-Origin": responseOrigin,
+    "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type"
-  });
+    "Content-Type": "application/json"
+  };
+}
+
+function json(res, status, data, secureHeaders) {
+  res.writeHead(status, secureHeaders);
   res.end(JSON.stringify(data));
+}
+
+function sendCorsDenied(res, secureHeaders) {
+  res.writeHead(secureHeaders.statusCode, { "Content-Type": "application/json" });
+  res.end(secureHeaders.body);
 }
 
 function truncate(value, max) {
@@ -165,10 +189,15 @@ async function handleTutor(payload) {
 }
 
 const server = http.createServer((req, res) => {
-  if (req.method === "OPTIONS") return json(res, 200, { ok: true });
+  const secureHeaders = getSecureHeaders(req.headers || {});
+  if (secureHeaders.statusCode) {
+    return sendCorsDenied(res, secureHeaders);
+  }
+
+  if (req.method === "OPTIONS") return json(res, 200, { ok: true }, secureHeaders);
 
   if (req.method !== "POST" || req.url !== "/api/tutor") {
-    return json(res, 404, { error: "not_found" });
+    return json(res, 404, { error: "not_found" }, secureHeaders);
   }
 
   let size = 0;
@@ -187,12 +216,12 @@ const server = http.createServer((req, res) => {
     try {
       const payload = JSON.parse(body || "{}");
       const result = await handleTutor(payload);
-      json(res, 200, result);
+      json(res, 200, result, secureHeaders);
     } catch (error) {
       json(res, 500, {
         error: "tutor_error",
         message: error.message || "Unknown error"
-      });
+      }, secureHeaders);
     }
   });
 });
