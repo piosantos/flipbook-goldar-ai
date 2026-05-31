@@ -2,7 +2,7 @@
 // Usage example:
 // 1) Install/run your preferred local model runtime that exposes an OpenAI-compatible chat endpoint.
 // 2) Set MODEL_ENDPOINT and MODEL_NAME below or via environment variables.
-// 3) Run: node local-gemma-server.mjs
+// 3) Run: NODE_ENV=development node local-gemma-server.mjs
 // 4) In the flipbook AI panel, set endpoint to: http://localhost:8787/api/tutor
 
 import http from "node:http";
@@ -14,6 +14,16 @@ const MODEL_NAME = process.env.MODEL_NAME || "gemma3";
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_STUDENT_CHARS = 900;
 const MAX_CONTEXT_CHARS = 1800;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 30;
+const ipRateLimitStore = new Map();
+
+const ACTION_INSTRUCTIONS = {
+  simplify: "Jelaskan halaman ini dengan bahasa lebih sederhana.",
+  quiz: "Buat satu pertanyaan cek pemahaman berdasarkan halaman ini.",
+  case: "Buat satu kasus latihan aman tentang golongan darah berdasarkan halaman ini.",
+  check: "Periksa jawaban siswa, beri umpan balik, dan luruskan miskonsepsi."
+};
 
 const SERVER_SYSTEM_PROMPT = `You are a tightly scoped Indonesian SMA Biology tutor for one interactive flipbook about human blood groups.
 Your only topic is: ABO blood groups, Rh/RhD, antigens, antibodies, red blood cells, agglutination, basic blood typing simulation, simple red-blood-cell transfusion compatibility, and basic ABO/Rh inheritance.
@@ -35,15 +45,26 @@ const TOPIC_KEYWORDS = [
 
 const MEDICAL_BOUNDARY_RE = /\b(diagnosis|diagnosa|obat|terapi|pengobatan|darurat|emergency|sakit|penyakit|gejala|pasien saya|hasil lab|hamil|kehamilan|janin|transfusi nyata|rumah sakit|dokter|dosis)\b/i;
 
+class HttpConfigurationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "HttpConfigurationError";
+    this.statusCode = 500;
+  }
+}
+
 function getSecureHeaders(headers = {}) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN;
   const requestOrigin = headers.origin || headers.Origin;
+  const isDevelopment = process.env.NETLIFY_DEV === "true" || process.env.NETLIFY_DEV === "1" || process.env.NODE_ENV === "development";
 
   let responseOrigin = "";
   if (allowedOrigin && requestOrigin === allowedOrigin) {
     responseOrigin = allowedOrigin;
-  } else if (!allowedOrigin) {
+  } else if (!allowedOrigin && isDevelopment) {
     responseOrigin = "http://localhost:5173";
+  } else if (!allowedOrigin) {
+    throw new HttpConfigurationError("Configuration Error: ALLOWED_ORIGIN is missing.");
   } else {
     return {
       statusCode: 403,
@@ -59,7 +80,7 @@ function getSecureHeaders(headers = {}) {
   };
 }
 
-function json(res, status, data, secureHeaders) {
+function json(res, status, data, secureHeaders = { "Content-Type": "application/json" }) {
   res.writeHead(status, secureHeaders);
   res.end(JSON.stringify(data));
 }
@@ -67,6 +88,36 @@ function json(res, status, data, secureHeaders) {
 function sendCorsDenied(res, secureHeaders) {
   res.writeHead(secureHeaders.statusCode, { "Content-Type": "application/json" });
   res.end(secureHeaders.body);
+}
+
+function sendConfigurationError(res, error) {
+  json(res, error.statusCode, {
+    error: "configuration_error",
+    message: error.message
+  });
+}
+
+function getClientIp(req) {
+  const forwardedFor = req.headers["x-forwarded-for"];
+  if (typeof forwardedFor === "string" && forwardedFor.trim()) {
+    return forwardedFor.split(",")[0].trim();
+  }
+  return req.socket.remoteAddress || "unknown";
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const recentRequests = (ipRateLimitStore.get(ip) || []).filter((timestamp) => timestamp > windowStart);
+
+  if (recentRequests.length >= RATE_LIMIT_MAX_REQUESTS) {
+    ipRateLimitStore.set(ip, recentRequests);
+    return true;
+  }
+
+  recentRequests.push(now);
+  ipRateLimitStore.set(ip, recentRequests);
+  return false;
 }
 
 function truncate(value, max) {
@@ -101,12 +152,12 @@ function buildMessages(payload) {
   const page = getPage(Number(payload.page?.index));
   const studentQuestion = truncate(payload.studentQuestion, MAX_STUDENT_CHARS);
   const action = truncate(payload.action, 40);
-  const actionLabel = truncate(payload.actionLabel || action || "Jawab pertanyaan siswa berdasarkan halaman ini.", 180);
+  const actionInstruction = ACTION_INSTRUCTIONS[action] || "Jawab pertanyaan siswa berdasarkan halaman ini.";
   const pageText = truncate(stripHtml(page.content), MAX_CONTEXT_CHARS);
 
   const userPrompt = `
 Action:
-${actionLabel}
+${actionInstruction}
 
 Current flipbook page:
 Title: ${page.title || ""}
@@ -117,8 +168,8 @@ Remember box: ${page.remember || ""}
 Student question or answer:
 ${studentQuestion}
 
-Return valid JSON only with these string fields:
-title, shortAnswer, explanation, check, boundary
+Return valid JSON only with these exact string fields:
+"title", "shortAnswer", "explanation", "check", "boundary"
 `;
 
   return [
@@ -150,23 +201,35 @@ async function handleTutor(payload) {
     );
   }
 
-  const response = await fetch(MODEL_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL_NAME,
-      temperature: 0.3,
-      messages: buildMessages(payload),
-      response_format: { type: "json_object" }
-    })
-  });
+  const serverController = new AbortController();
+  const serverTimeoutId = setTimeout(() => serverController.abort(), 8000);
+
+  let response;
+  try {
+    response = await fetch(MODEL_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL_NAME,
+        temperature: 0.3,
+        messages: buildMessages(payload),
+        response_format: { type: "json_object" }
+      }),
+      signal: serverController.signal
+    });
+    clearTimeout(serverTimeoutId);
+  } catch (fetchError) {
+    clearTimeout(serverTimeoutId);
+    throw fetchError;
+  }
 
   if (!response.ok) {
     throw new Error(`Model endpoint status ${response.status}`);
   }
 
   const data = await response.json();
-  const content = data.choices?.[0]?.message?.content || "{}";
+  let content = data.choices?.[0]?.message?.content || "{}";
+  content = content.replace(/```json/i, "").replace(/```/g, "").trim();
 
   try {
     const parsed = JSON.parse(content);
@@ -180,8 +243,8 @@ async function handleTutor(payload) {
   } catch {
     return {
       title: "Respons Tutor AI",
-      shortAnswer: content.slice(0, 800),
-      explanation: "",
+      shortAnswer: truncate(content, 300),
+      explanation: truncate(content, 1200),
       check: "Coba ringkas kembali dengan bahasamu sendiri.",
       boundary: "Gunakan untuk pembelajaran, bukan keputusan medis."
     };
@@ -189,15 +252,34 @@ async function handleTutor(payload) {
 }
 
 const server = http.createServer((req, res) => {
-  const secureHeaders = getSecureHeaders(req.headers || {});
+  let secureHeaders;
+  try {
+    secureHeaders = getSecureHeaders(req.headers || {});
+  } catch (error) {
+    if (error instanceof HttpConfigurationError) {
+      return sendConfigurationError(res, error);
+    }
+    throw error;
+  }
+
   if (secureHeaders.statusCode) {
     return sendCorsDenied(res, secureHeaders);
   }
 
-  if (req.method === "OPTIONS") return json(res, 200, { ok: true }, secureHeaders);
+  if (req.method === "OPTIONS") {
+    return json(res, 200, { ok: true }, secureHeaders);
+  }
 
   if (req.method !== "POST" || req.url !== "/api/tutor") {
     return json(res, 404, { error: "not_found" }, secureHeaders);
+  }
+
+  const clientIp = getClientIp(req);
+  if (isRateLimited(clientIp)) {
+    return json(res, 429, {
+      error: "rate_limit_exceeded",
+      message: "Terlalu banyak permintaan. Silakan tunggu sebentar."
+    }, secureHeaders);
   }
 
   let size = 0;
@@ -206,6 +288,10 @@ const server = http.createServer((req, res) => {
   req.on("data", chunk => {
     size += chunk.length;
     if (size > MAX_BODY_BYTES) {
+      json(res, 413, {
+        error: "payload_too_large",
+        message: "Request body terlalu besar."
+      }, secureHeaders);
       req.destroy();
       return;
     }
@@ -220,7 +306,7 @@ const server = http.createServer((req, res) => {
     } catch (error) {
       json(res, 500, {
         error: "tutor_error",
-        message: error.message || "Unknown error"
+        message: error.name === "AbortError" ? "Model endpoint timeout." : (error.message || "Unknown error")
       }, secureHeaders);
     }
   });

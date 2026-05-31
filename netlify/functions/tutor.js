@@ -5,6 +5,16 @@ const MODEL_NAME = process.env.GEMMA_MODEL || "google/gemma-3-4b-it";
 const HF_API_URL = "https://api-inference.huggingface.co/v1/chat/completions";
 const MAX_STUDENT_CHARS = 900;
 const MAX_CONTEXT_CHARS = 1800;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 30;
+const ipRateLimitStore = new Map();
+
+const ACTION_INSTRUCTIONS = {
+  simplify: "Jelaskan halaman ini dengan bahasa lebih sederhana.",
+  quiz: "Buat satu pertanyaan cek pemahaman berdasarkan halaman ini.",
+  case: "Buat satu kasus latihan aman tentang golongan darah berdasarkan halaman ini.",
+  check: "Periksa jawaban siswa, beri umpan balik, dan luruskan miskonsepsi."
+};
 
 const SERVER_SYSTEM_PROMPT = `You are a tightly scoped Indonesian SMA Biology tutor for one interactive flipbook about human blood groups.
 Your only topic is: ABO blood groups, Rh/RhD, antigens, antibodies, red blood cells, agglutination, basic blood typing simulation, simple red-blood-cell transfusion compatibility, and basic ABO/Rh inheritance.
@@ -25,15 +35,26 @@ const TOPIC_KEYWORDS = [
 
 const MEDICAL_BOUNDARY_RE = /\b(diagnosis|diagnosa|obat|terapi|pengobatan|darurat|emergency|sakit|penyakit|gejala|pasien saya|hasil lab|hamil|kehamilan|janin|transfusi nyata|rumah sakit|dokter|dosis)\b/i;
 
+class HttpConfigurationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "HttpConfigurationError";
+    this.statusCode = 500;
+  }
+}
+
 function getSecureHeaders(headers = {}) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN;
   const requestOrigin = headers.origin || headers.Origin;
+  const isDevelopment = process.env.NETLIFY_DEV === "true" || process.env.NETLIFY_DEV === "1" || process.env.NODE_ENV === "development";
 
   let responseOrigin = "";
   if (allowedOrigin && requestOrigin === allowedOrigin) {
     responseOrigin = allowedOrigin;
-  } else if (!allowedOrigin) {
+  } else if (!allowedOrigin && isDevelopment) {
     responseOrigin = "http://localhost:5173";
+  } else if (!allowedOrigin) {
+    throw new HttpConfigurationError("Configuration Error: ALLOWED_ORIGIN is missing.");
   } else {
     return {
       statusCode: 403,
@@ -47,6 +68,25 @@ function getSecureHeaders(headers = {}) {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Content-Type": "application/json"
   };
+}
+
+function getClientIp(headers = {}) {
+  return headers["x-nf-client-connection-ip"] || headers["X-Nf-Client-Connection-Ip"] || headers["client-ip"] || headers["Client-Ip"] || "unknown";
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  const recentRequests = (ipRateLimitStore.get(ip) || []).filter((timestamp) => timestamp > windowStart);
+
+  if (recentRequests.length >= RATE_LIMIT_MAX_REQUESTS) {
+    ipRateLimitStore.set(ip, recentRequests);
+    return true;
+  }
+
+  recentRequests.push(now);
+  ipRateLimitStore.set(ip, recentRequests);
+  return false;
 }
 
 function json(statusCode, body, secureHeaders) {
@@ -86,7 +126,24 @@ function scopedResponse(title, shortAnswer, explanation, check) {
 }
 
 export async function handler(event) {
-  const secureHeaders = getSecureHeaders(event.headers || {});
+  let secureHeaders;
+  try {
+    secureHeaders = getSecureHeaders(event.headers || {});
+  } catch (error) {
+    if (error instanceof HttpConfigurationError) {
+      return {
+        statusCode: error.statusCode,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          error: "configuration_error",
+          message: error.message
+        })
+      };
+    }
+
+    throw error;
+  }
+
   if (secureHeaders.statusCode) {
     return secureHeaders;
   }
@@ -108,12 +165,20 @@ export async function handler(event) {
     };
   }
 
+  const clientIp = getClientIp(event.headers || {});
+  if (isRateLimited(clientIp)) {
+    return json(429, {
+      error: "rate_limit_exceeded",
+      message: "Terlalu banyak permintaan. Silakan tunggu sebentar."
+    }, secureHeaders);
+  }
+
   try {
     const payload = JSON.parse(event.body || "{}");
     const page = getPage(Number(payload.page?.index));
     const studentQuestion = truncate(payload.studentQuestion, MAX_STUDENT_CHARS);
     const action = truncate(payload.action, 40);
-    const actionLabel = truncate(payload.actionLabel || action || "Jawab pertanyaan siswa berdasarkan halaman ini.", 180);
+    const actionInstruction = ACTION_INSTRUCTIONS[action] || "Jawab pertanyaan siswa berdasarkan halaman ini.";
     const pageText = truncate(stripHtml(page.content), MAX_CONTEXT_CHARS);
 
     if (MEDICAL_BOUNDARY_RE.test(studentQuestion)) {
@@ -137,7 +202,7 @@ export async function handler(event) {
 
     const userPrompt = `
 Action:
-${actionLabel}
+${actionInstruction}
 
 Current flipbook page:
 Title: ${page.title || ""}
@@ -165,19 +230,30 @@ Return valid JSON only with these exact string fields:
       }, secureHeaders);
     }
 
-    const response = await fetch(HF_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}`
-      },
-      body: JSON.stringify({
-        model: MODEL_NAME,
-        messages: messages,
-        max_tokens: 800,
-        temperature: 0.3
-      })
-    });
+    const serverController = new AbortController();
+    const serverTimeoutId = setTimeout(() => serverController.abort(), 8000);
+
+    let response;
+    try {
+      response = await fetch(HF_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          model: MODEL_NAME,
+          messages: messages,
+          max_tokens: 800,
+          temperature: 0.3
+        }),
+        signal: serverController.signal
+      });
+      clearTimeout(serverTimeoutId);
+    } catch (fetchError) {
+      clearTimeout(serverTimeoutId);
+      throw fetchError;
+    }
 
     if (!response.ok) {
       throw new Error(`Model provider status ${response.status}`);

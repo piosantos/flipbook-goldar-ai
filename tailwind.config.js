@@ -9,6 +9,7 @@ export default {
     extend: {
       colors: {
         blood: {
+          primary: '#b91f2f',
           50: '#fff1f2',
           100: '#ffe4e6',
           200: '#fecdd3',
@@ -20,7 +21,22 @@ export default {
           800: '#9f1239',
           900: '#881337',
           950: '#4c0519',
+        },
+        surface: {
+          dark: '#241820',
+        },
+        border: {
+          light: '#ead5d9',
         }
+      },
+      keyframes: {
+        fadeIn: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        }
+      },
+      animation: {
+        fadeIn: 'fadeIn 300ms ease-out',
       }
     },
   },
