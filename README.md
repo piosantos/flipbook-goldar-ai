@@ -7,11 +7,14 @@ The project is built as a Vite + React learning application with optional Gemma-
 ## Highlights
 
 - 25 structured learning pages for SMA biology blood group material.
-- Interactive ABO/Rh visuals, blood typing simulator, transfusion compatibility model, mini quizzes, and final review.
+- Interactive ABO/Rh visuals, blood typing simulator, transfusion compatibility model, reference tables, mini quizzes, and final review.
 - Three-panel learning workspace: page index, flipbook reader, and optional AI tutor.
 - Light/dark theme, keyboard navigation, print/PDF workflow, and responsive layout.
 - Offline-safe tutor fallback when no API endpoint is configured.
-- Hardened CORS gateway for cloud and local AI endpoints.
+- Installable PWA build with generated service worker and web app manifest.
+- Hardened CORS, action whitelisting, in-memory rate limiting, and upstream timeout controls for cloud and local AI endpoints.
+- Client-side endpoint validation for custom Tutor AI URLs.
+- GitHub Actions CI pipeline for lint, tests, and production builds.
 - Vitest regression coverage for transfusion compatibility expectations.
 - ESLint configuration for deterministic quality checks in a React 18 + Vite environment.
 
@@ -21,6 +24,7 @@ The project is built as a Vite + React learning application with optional Gemma-
 - Vite 5
 - Tailwind CSS 3
 - Netlify Functions
+- vite-plugin-pwa
 - Vitest
 - ESLint 8 with React, React Hooks, and React Refresh plugins
 - Optional Gemma/OpenAI-compatible chat endpoint
@@ -29,21 +33,31 @@ The project is built as a Vite + React learning application with optional Gemma-
 
 ```text
 .
+├── .env.example                   # Environment variable template for cloud/local tutor setup
+├── .github/
+│   └── workflows/
+│       └── ci.yml                 # GitHub Actions CI pipeline
 ├── local-gemma-server.mjs          # Local AI bridge for OpenAI-compatible runtimes
 ├── netlify/
 │   └── functions/
 │       └── tutor.js                # Netlify AI tutor gateway
 ├── src/
-│   ├── App.jsx                     # Main application shell and state orchestration
+│   ├── App.jsx                     # Main application shell
 │   ├── components/
 │   │   ├── MiniQuizCard.jsx        # Standalone embedded quiz component
-│   │   ├── VisualCard.jsx          # Standalone visual/simulator component
+│   │   ├── VisualCard.jsx          # Visual component registry and renderers
 │   │   └── VisualCard.test.js      # Regression tests for blood compatibility rules
+│   ├── hooks/
+│   │   ├── useFlipbook.js          # Pagination, theme, quiz, and simulator state
+│   │   └── useTutor.js             # Tutor AI state, endpoint validation, timeout, fallback
 │   ├── index.css                   # Tailwind entry and app-level styling
 │   ├── main.jsx                    # React entry point
-│   └── pages-data.js               # Flipbook learning content
+│   ├── pages-data.js               # Flipbook learning content
+│   └── utils/
+│       └── bloodLogic.js           # Shared blood type maps and typing patterns
 ├── netlify.toml                    # Netlify build and API redirect configuration
 ├── package.json                    # Scripts and dependency manifest
+├── tailwind.config.js              # Semantic theme tokens and animations
 └── vite.config.js                  # Vite React configuration
 ```
 
@@ -79,6 +93,16 @@ Preview the production build:
 npm run preview
 ```
 
+The production build also generates PWA assets, including:
+
+```text
+dist/manifest.webmanifest
+dist/sw.js
+dist/registerSW.js
+```
+
+The manifest is configured with the app name `Flipbook Golongan Darah AI`, standalone display mode, theme color `#b91f2f`, and fallback icon paths under `/icons/`.
+
 ## Quality Checks
 
 Run the lint pipeline:
@@ -94,6 +118,23 @@ npm run test
 ```
 
 Current test coverage includes regression checks for the educational red-blood-cell transfusion compatibility model, including O- universal donor behavior, O- recipient restrictions, and AB+ recipient coverage.
+
+## Continuous Integration
+
+GitHub Actions is configured in:
+
+```text
+.github/workflows/ci.yml
+```
+
+The pipeline runs on `push` and `pull_request` targeting `main`, using Node.js 20.x:
+
+```text
+npm ci
+npm run lint
+npm test
+npm run build
+```
 
 ## AI Tutor Modes
 
@@ -130,12 +171,14 @@ GEMMA_MODEL=google/gemma-3-4b-it
 ALLOWED_ORIGIN=https://your-site.netlify.app
 ```
 
+Use `.env.example` as the reference template for deployment and local setup.
+
 ### Local Gemma Bridge
 
 Run the local bridge:
 
 ```bash
-node local-gemma-server.mjs
+NODE_ENV=development node local-gemma-server.mjs
 ```
 
 Then set the Tutor AI endpoint in the app to:
@@ -147,24 +190,61 @@ http://localhost:8787/api/tutor
 Optional local model configuration:
 
 ```bash
-MODEL_ENDPOINT=http://localhost:11434/v1/chat/completions MODEL_NAME=gemma3 node local-gemma-server.mjs
+NODE_ENV=development MODEL_ENDPOINT=http://localhost:11434/v1/chat/completions MODEL_NAME=gemma3 node local-gemma-server.mjs
 ```
+
+For production-like local runs, set `ALLOWED_ORIGIN` explicitly instead of relying on development fallback:
+
+```bash
+ALLOWED_ORIGIN=http://localhost:5173 node local-gemma-server.mjs
+```
+
+The Tutor AI endpoint field accepts only valid `http://` or `https://` URLs. Invalid formats are rejected in the UI before any network request is attempted.
 
 ## API Security Model
 
 The AI gateway intentionally avoids wildcard CORS. Both `netlify/functions/tutor.js` and `local-gemma-server.mjs` resolve the response origin with this policy:
 
 - If `ALLOWED_ORIGIN` is set, only requests from that exact origin are accepted.
-- If `ALLOWED_ORIGIN` is not set, the fallback origin is restricted to `http://localhost:5173`.
+- If `ALLOWED_ORIGIN` is not set and `NETLIFY_DEV` or `NODE_ENV=development` is active, the fallback origin is restricted to `http://localhost:5173`.
+- If `ALLOWED_ORIGIN` is not set outside development, the gateway fails closed with a configuration error.
 - Origin mismatches return HTTP 403 with a JSON error.
 
 The tutor gateway also applies learning-scope guardrails:
 
 - Uses server-side page context from `src/pages-data.js`.
+- Ignores client-provided action labels and maps allowed action strings to server-owned instructions.
+- Applies a lightweight in-memory IP rate limit of 30 requests per rolling 1-minute window.
+- Uses 8-second upstream request timeouts to avoid hung model provider calls.
 - Restricts answers to ABO, Rh/RhD, antigens, antibodies, agglutination, blood typing simulation, simple RBC transfusion compatibility, and basic inheritance.
 - Rejects unrelated chatbot-style prompts.
 - Refuses medical diagnosis, treatment, emergency, pregnancy-management, or real transfusion decision support.
 - Returns structured JSON for consistent UI rendering.
+
+The browser-side tutor hook also uses a 10-second request timeout and falls back to offline educational responses when a request fails or times out.
+
+## PWA Notes
+
+PWA support is provided by `vite-plugin-pwa` in `vite.config.js`.
+
+Current manifest settings:
+
+```text
+name: Flipbook Golongan Darah AI
+short_name: Goldar SMA
+display: standalone
+theme_color: #b91f2f
+background_color: #fff7f7
+```
+
+The configured icon paths are:
+
+```text
+/icons/icon-192x192.png
+/icons/icon-512x512.png
+```
+
+Add those files under `public/icons/` before publishing if they are not already present.
 
 ## Deployment
 
@@ -189,6 +269,14 @@ The included `netlify.toml` already defines:
 ```
 
 After deployment, set `ALLOWED_ORIGIN` to the final public site URL.
+
+Recommended Netlify environment variables:
+
+```text
+HF_TOKEN=your_hugging_face_api_token_here
+GEMMA_MODEL=google/gemma-3-4b-it
+ALLOWED_ORIGIN=https://your-app-site.netlify.app
+```
 
 ## Educational Safety
 
@@ -223,6 +311,14 @@ Each page can define:
 ```
 
 Supported visual modes are implemented in `src/components/VisualCard.jsx`.
+
+Shared blood type constants and maps live in:
+
+```text
+src/utils/bloodLogic.js
+```
+
+Keep transfusion compatibility and blood typing pattern edits in that utility so the UI and tests stay aligned.
 
 ## Scripts
 
