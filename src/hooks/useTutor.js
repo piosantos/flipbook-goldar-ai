@@ -11,6 +11,7 @@ export function useTutor(currentPage) {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState(false);
   const [apiEndpoint, setApiEndpoint] = useState("");
+  const [activeAction, setActiveAction] = useState("ask");
 
   useEffect(() => {
     const savedEndpoint = localStorage.getItem("gemmaTutorEndpoint");
@@ -85,6 +86,7 @@ export function useTutor(currentPage) {
   };
 
   const handleAiAction = async (action) => {
+    setActiveAction(action);
     if (!isAiActive) setIsAiActive(true);
     setAiLoading(true);
     setAiError(false);
@@ -171,12 +173,70 @@ export function useTutor(currentPage) {
     setAiQuestion("");
     setAiAnswerDetails(null);
     setAiError(false);
+    setActiveAction("ask");
     setAiAnswer("Pertanyaan dibersihkan. Pilih aksi cepat atau tulis pertanyaan baru.");
+  };
+
+  const getUiContext = () => {
+    switch (activeAction) {
+      case "case":
+        return {
+          placeholder: "Ketik hasil analisis kasus atau jawaban Anda di sini...",
+          shortAnswerLabel: "Skenario Kasus",
+          explanationLabel: "Parameter Analisis",
+          checkLabel: "Instruksi",
+          inputLabel: "Tulis Analisis Kasus",
+          buttonText: "Evaluasi Kasus",
+          submitAction: "check"
+        };
+      case "quiz":
+        return {
+          placeholder: "Ketik jawaban Anda untuk pertanyaan kuis di atas di sini...",
+          shortAnswerLabel: "Pertanyaan Kuis",
+          explanationLabel: "Petunjuk Belajar",
+          checkLabel: "Instruksi",
+          inputLabel: "Tulis Jawaban Kuis",
+          buttonText: "Kirim Jawaban",
+          submitAction: "check"
+        };
+      case "check":
+        return {
+          placeholder: "Tanya lebih lanjut atau minta soal baru...",
+          shortAnswerLabel: "Hasil Evaluasi",
+          explanationLabel: "Analisis Konsep",
+          checkLabel: "Tantangan Lanjutan",
+          inputLabel: "Diskusi & Pertanyaan Lanjutan",
+          buttonText: "Diskusikan",
+          submitAction: "ask"
+        };
+      case "simplify":
+        return {
+          placeholder: "Tuliskan bagian materi spesifik yang membingungkan Anda (opsional)...",
+          shortAnswerLabel: "Ringkasan",
+          explanationLabel: "Penjelasan",
+          checkLabel: "Cek Pemahaman",
+          inputLabel: "Pertanyaan Spesifik (Opsional)",
+          buttonText: "Tanya Tutor",
+          submitAction: "ask"
+        };
+      case "ask":
+      default:
+        return {
+          placeholder: "Contoh: Mengapa golongan O memiliki anti-A dan anti-B?",
+          shortAnswerLabel: "Jawaban",
+          explanationLabel: "Penjelasan Lengkap",
+          checkLabel: "Cek Pemahaman",
+          inputLabel: "Tulis Pertanyaan",
+          buttonText: "Tanya Tutor",
+          submitAction: "ask"
+        };
+    }
   };
 
   return {
     isAiActive,
     setIsAiActive,
+    activeAction,
     aiQuestion,
     setAiQuestion,
     aiAnswer,
@@ -187,6 +247,7 @@ export function useTutor(currentPage) {
     aiError,
     apiEndpoint,
     setApiEndpoint,
+    getUiContext,
     handleAiAction,
     handleClearAi
   };

@@ -32,6 +32,7 @@ export default function App() {
     aiError,
     apiEndpoint,
     setApiEndpoint,
+    getUiContext,
     handleAiAction,
     handleClearAi
   } = useTutor(currentPage);
@@ -40,6 +41,7 @@ export default function App() {
   const secondaryButtonClass = `px-3 py-1.5 bg-white dark:bg-white/5 border border-border-light dark:border-[#503540] text-[#2b1f25] dark:text-[#fff4f6] rounded-lg text-xs font-semibold hover:bg-slate-50 dark:hover:bg-white/10 shadow-sm transition-all ${focusVisibleClass}`;
   const primaryNavButtonClass = `px-3 py-1.5 bg-blood-primary disabled:opacity-40 text-white rounded-lg text-xs font-semibold hover:bg-[#9f1239] transition-opacity ${focusVisibleClass}`;
   const quickActionButtonClass = `text-center bg-blood-primary/5 hover:bg-blood-primary/10 text-blood-primary dark:text-[#ff8f8f] text-[10px] py-2 px-1 border border-border-light dark:border-[#503540] rounded-lg font-bold transition-all ${focusVisibleClass}`;
+  const uiContext = getUiContext();
 
   return (
     <div className="min-h-screen bg-[#fff7f7] dark:bg-[#1b1115] text-[#2b1f25] dark:text-[#fff4f6] font-sans antialiased flex flex-col justify-between transition-colors duration-300">
@@ -301,14 +303,14 @@ export default function App() {
           {/* Text Area */}
           <div className="space-y-1">
             <label htmlFor="student-textarea" className="block text-[10px] font-bold text-[#6b5962] dark:text-[#d3bfc7]">
-              Tulis Pertanyaan / Jawaban
+              {uiContext.inputLabel || "Tulis Input"}
             </label>
             <textarea
               id="student-textarea"
               rows={3}
               value={aiQuestion}
               onChange={(e) => setAiQuestion(e.target.value)}
-              placeholder="Contoh: Mengapa golongan O memiliki anti-A dan anti-B?"
+              placeholder={uiContext.placeholder}
               className="w-full text-xs border border-border-light dark:border-[#503540] rounded-lg p-2 bg-white dark:bg-[#2d1d26] placeholder-[#6b5962]/50 text-[#2b1f25] dark:text-[#fff4f6] focus:outline-none focus:ring-1 focus:ring-blood-primary"
             />
           </div>
@@ -339,11 +341,11 @@ export default function App() {
           <div className="flex space-x-2 pt-1">
             <button 
               type="button" 
-              onClick={() => handleAiAction("ask")}
+              onClick={() => handleAiAction(uiContext.submitAction || "ask")}
               disabled={aiLoading}
               className={`flex-1 text-center bg-blood-primary hover:bg-[#9f1239] text-white text-xs font-semibold py-2 px-3 rounded-lg shadow-sm transition-colors disabled:opacity-50 ${focusVisibleClass}`}
             >
-              {aiLoading ? "Memproses..." : "Tanya Tutor"}
+              {aiLoading ? "Memproses..." : (uiContext.buttonText || "Kirim")}
             </button>
             <button 
               type="button" 
@@ -361,9 +363,9 @@ export default function App() {
             ) : aiAnswerDetails ? (
               <div className="space-y-2">
                 <h4 className="font-extrabold text-blood-primary dark:text-[#ff8f8f] text-[11px]">{aiAnswerDetails.title}</h4>
-                <p><strong>Jawaban singkat:</strong> {aiAnswerDetails.shortAnswer}</p>
-                <p><strong>Penjelasan:</strong> {aiAnswerDetails.explanation}</p>
-                <p><strong>Cek pemahaman:</strong> {aiAnswerDetails.check}</p>
+                <p><strong>{uiContext.shortAnswerLabel}:</strong> {aiAnswerDetails.shortAnswer}</p>
+                <p><strong>{uiContext.explanationLabel}:</strong> {aiAnswerDetails.explanation}</p>
+                <p><strong>{uiContext.checkLabel}:</strong> {aiAnswerDetails.check}</p>
                 <p className="text-[9px] text-[#6b5962] dark:text-[#d3bfc7] border-t border-border-light/30 dark:border-[#503540]/30 pt-1.5">
                   <strong>Batasan:</strong> {aiAnswerDetails.boundary}
                 </p>

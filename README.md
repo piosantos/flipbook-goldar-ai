@@ -144,6 +144,10 @@ The flipbook works without AI. The Tutor AI panel is optional and supports three
 
 If the app is opened without an endpoint, the tutor uses built-in offline learning responses. This keeps the flipbook usable in classrooms without model infrastructure.
 
+### Contextual Tutor UI
+
+The Tutor AI panel adapts its input label, placeholder, submit button text, and response labels to the latest quick action. Generated quiz and case prompts route the next submit action through the answer evaluator, so students can answer the generated task instead of accidentally regenerating it.
+
 ### Netlify Function
 
 When deployed to Netlify, requests to:
