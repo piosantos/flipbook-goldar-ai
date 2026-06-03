@@ -9,6 +9,7 @@ The project is built as a Vite + React learning application with optional Gemma-
 - 25 structured learning pages for SMA biology blood group material.
 - Interactive ABO/Rh visuals, blood typing simulator, transfusion compatibility model, reference tables, mini quizzes, and final review.
 - Three-panel learning workspace: page index, flipbook reader, and optional AI tutor.
+- State-driven onboarding splash screen before students enter the flipbook workspace.
 - Light/dark theme, keyboard navigation, print/PDF workflow, and responsive layout.
 - Offline-safe tutor fallback when no API endpoint is configured.
 - Installable PWA build with generated service worker and web app manifest.
@@ -103,6 +104,10 @@ dist/registerSW.js
 
 The manifest is configured with the app name `Flipbook Golongan Darah AI`, standalone display mode, theme color `#b91f2f`, and fallback icon paths under `/icons/`.
 
+## Student Onboarding
+
+The app opens with a lightweight state-driven cover page that introduces the module, feature set, and learning level before rendering the main flipbook workspace. No router is used; clicking `Mulai Belajar` switches the local React state into the full reader interface.
+
 ## Quality Checks
 
 Run the lint pipeline:
@@ -182,7 +187,7 @@ Use `.env.example` as the reference template for deployment and local setup.
 Run the local bridge:
 
 ```bash
-NODE_ENV=development node local-gemma-server.mjs
+ALLOWED_ORIGIN=http://localhost:5173 node local-gemma-server.mjs
 ```
 
 Then set the Tutor AI endpoint in the app to:
@@ -194,13 +199,7 @@ http://localhost:8787/api/tutor
 Optional local model configuration:
 
 ```bash
-NODE_ENV=development MODEL_ENDPOINT=http://localhost:11434/v1/chat/completions MODEL_NAME=gemma3 node local-gemma-server.mjs
-```
-
-For production-like local runs, set `ALLOWED_ORIGIN` explicitly instead of relying on development fallback:
-
-```bash
-ALLOWED_ORIGIN=http://localhost:5173 node local-gemma-server.mjs
+ALLOWED_ORIGIN=http://localhost:5173 MODEL_ENDPOINT=http://localhost:11434/v1/chat/completions MODEL_NAME=gemma3 node local-gemma-server.mjs
 ```
 
 The Tutor AI endpoint field accepts only valid `http://` or `https://` URLs. Invalid formats are rejected in the UI before any network request is attempted.
@@ -210,8 +209,7 @@ The Tutor AI endpoint field accepts only valid `http://` or `https://` URLs. Inv
 The AI gateway intentionally avoids wildcard CORS. Both `netlify/functions/tutor.js` and `local-gemma-server.mjs` resolve the response origin with this policy:
 
 - If `ALLOWED_ORIGIN` is set, only requests from that exact origin are accepted.
-- If `ALLOWED_ORIGIN` is not set and `NETLIFY_DEV` or `NODE_ENV=development` is active, the fallback origin is restricted to `http://localhost:5173`.
-- If `ALLOWED_ORIGIN` is not set outside development, the gateway fails closed with a configuration error.
+- If `ALLOWED_ORIGIN` is not set, the gateway fails closed with a configuration error.
 - Origin mismatches return HTTP 403 with a JSON error.
 
 The tutor gateway also applies learning-scope guardrails:

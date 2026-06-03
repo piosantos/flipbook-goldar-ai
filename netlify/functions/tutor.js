@@ -46,13 +46,10 @@ class HttpConfigurationError extends Error {
 function getSecureHeaders(headers = {}) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN;
   const requestOrigin = headers.origin || headers.Origin;
-  const isDevelopment = process.env.NETLIFY_DEV === "true" || process.env.NETLIFY_DEV === "1" || process.env.NODE_ENV === "development";
 
   let responseOrigin = "";
   if (allowedOrigin && requestOrigin === allowedOrigin) {
     responseOrigin = allowedOrigin;
-  } else if (!allowedOrigin && isDevelopment) {
-    responseOrigin = "http://localhost:5173";
   } else if (!allowedOrigin) {
     throw new HttpConfigurationError("Configuration Error: ALLOWED_ORIGIN is missing.");
   } else {

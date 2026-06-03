@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import VisualCard from './components/VisualCard';
 import MiniQuizCard from './components/MiniQuizCard';
 import { pagesData } from './pages-data';
@@ -6,6 +6,7 @@ import { useFlipbook } from './hooks/useFlipbook';
 import { useTutor } from './hooks/useTutor';
 
 export default function App() {
+  const [hasStarted, setHasStarted] = useState(false);
   const bookStageRef = useRef(null);
   const {
     currentPage,
@@ -42,6 +43,59 @@ export default function App() {
   const primaryNavButtonClass = `px-3 py-1.5 bg-blood-primary disabled:opacity-40 text-white rounded-lg text-xs font-semibold hover:bg-[#9f1239] transition-opacity ${focusVisibleClass}`;
   const quickActionButtonClass = `text-center bg-blood-primary/5 hover:bg-blood-primary/10 text-blood-primary dark:text-[#ff8f8f] text-[10px] py-2 px-1 border border-border-light dark:border-[#503540] rounded-lg font-bold transition-all ${focusVisibleClass}`;
   const uiContext = getUiContext();
+
+  if (!hasStarted) {
+    return (
+      <div className="min-h-screen bg-[#fff7f7] dark:bg-[#1b1115] text-[#2b1f25] dark:text-[#fff4f6] font-sans antialiased flex flex-col items-center justify-center p-4 transition-colors duration-300">
+        <div className="max-w-md w-full bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-2xl p-8 shadow-xl text-center space-y-6 animate-fadeIn">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-blood-primary to-[#7d1420] text-white font-bold text-3xl flex items-center justify-center shadow-lg">
+            血
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-[10px] font-extrabold uppercase tracking-widest text-blood-primary dark:text-[#ff8f8f]">
+              Modul Pembelajaran Interaktif
+            </p>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
+              Golongan Darah Manusia
+            </h1>
+            <p className="text-sm font-medium text-[#6b5962] dark:text-[#d3bfc7]">
+              Biologi SMA Kelas XI
+            </p>
+          </div>
+
+          <div className="bg-slate-50 dark:bg-white/5 border border-border-light dark:border-[#503540] rounded-xl p-4 text-left space-y-3">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#6b5962] dark:text-[#d3bfc7] mb-2 border-b border-border-light/50 dark:border-[#503540]/50 pb-2">
+              Fitur Aplikasi:
+            </h2>
+            <ul className="text-xs space-y-2 text-[#2b1f25] dark:text-[#fff4f6] font-medium">
+              <li className="flex items-center gap-2">
+                <span className="text-blood-primary dark:text-[#ff8f8f]">📖</span> Materi ABO, Rhesus & Genetika
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="text-blood-primary dark:text-[#ff8f8f]">🤖</span> Asisten Tutor AI (Model Gemma)
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="text-blood-primary dark:text-[#ff8f8f]">🔬</span> Simulasi Transfusi & Uji Serum
+              </li>
+            </ul>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setHasStarted(true)}
+            className="w-full bg-blood-primary hover:bg-[#9f1239] text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-blood-primary focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-surface-dark transform hover:-translate-y-0.5"
+          >
+            Mulai Belajar &rarr;
+          </button>
+        </div>
+
+        <div className="mt-8 text-[10px] text-[#6b5962] dark:text-[#d3bfc7] font-semibold tracking-wider">
+          DIBANGUN UNTUK PENDIDIKAN
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#fff7f7] dark:bg-[#1b1115] text-[#2b1f25] dark:text-[#fff4f6] font-sans antialiased flex flex-col justify-between transition-colors duration-300">

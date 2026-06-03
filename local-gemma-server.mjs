@@ -2,7 +2,7 @@
 // Usage example:
 // 1) Install/run your preferred local model runtime that exposes an OpenAI-compatible chat endpoint.
 // 2) Set MODEL_ENDPOINT and MODEL_NAME below or via environment variables.
-// 3) Run: NODE_ENV=development node local-gemma-server.mjs
+// 3) Run: ALLOWED_ORIGIN=http://localhost:5173 node local-gemma-server.mjs
 // 4) In the flipbook AI panel, set endpoint to: http://localhost:8787/api/tutor
 
 import http from "node:http";
@@ -56,13 +56,10 @@ class HttpConfigurationError extends Error {
 function getSecureHeaders(headers = {}) {
   const allowedOrigin = process.env.ALLOWED_ORIGIN;
   const requestOrigin = headers.origin || headers.Origin;
-  const isDevelopment = process.env.NETLIFY_DEV === "true" || process.env.NETLIFY_DEV === "1" || process.env.NODE_ENV === "development";
 
   let responseOrigin = "";
   if (allowedOrigin && requestOrigin === allowedOrigin) {
     responseOrigin = allowedOrigin;
-  } else if (!allowedOrigin && isDevelopment) {
-    responseOrigin = "http://localhost:5173";
   } else if (!allowedOrigin) {
     throw new HttpConfigurationError("Configuration Error: ALLOWED_ORIGIN is missing.");
   } else {
