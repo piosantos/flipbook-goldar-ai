@@ -176,7 +176,7 @@ HF_TOKEN=your_hugging_face_token
 Recommended environment variables:
 
 ```text
-GEMMA_MODEL=google/gemma-3-4b-it
+GEMMA_MODEL=google/gemma-3-27b-it
 ALLOWED_ORIGIN=https://your-site.netlify.app
 ```
 
@@ -202,7 +202,7 @@ Optional local model configuration:
 ALLOWED_ORIGIN=http://localhost:5173 MODEL_ENDPOINT=http://localhost:11434/v1/chat/completions MODEL_NAME=gemma3 node local-gemma-server.mjs
 ```
 
-The Tutor AI endpoint field accepts only valid `http://` or `https://` URLs. Invalid formats are rejected in the UI before any network request is attempted.
+The Tutor AI endpoint field is limited to the local development bridge route, such as `http://localhost:8787/api/tutor`. In production, leave the field empty so the app uses the same-origin `/api/tutor` gateway.
 
 ## API Security Model
 
@@ -250,6 +250,26 @@ Add those files under `public/icons/` before publishing if they are not already 
 
 ## Deployment
 
+Cloudflare Pages settings:
+
+```text
+Project name: flipbook-goldar-ai
+Production URL: https://flipbook-goldar-ai.pages.dev
+Build command: npm run build
+Build output directory: dist
+Function route: /api/tutor
+```
+
+Required Cloudflare Pages environment variables for production and preview:
+
+```text
+HF_TOKEN=your_hugging_face_api_token_here
+GEMMA_MODEL=google/gemma-3-27b-it
+ALLOWED_ORIGIN=https://flipbook-goldar-ai.pages.dev
+```
+
+`HF_TOKEN` must be stored as a secret variable. Do not prefix these values with `VITE_`; they are server-side only and are consumed by `functions/api/tutor.js`.
+
 Netlify settings:
 
 ```text
@@ -276,7 +296,7 @@ Recommended Netlify environment variables:
 
 ```text
 HF_TOKEN=your_hugging_face_api_token_here
-GEMMA_MODEL=google/gemma-3-4b-it
+GEMMA_MODEL=google/gemma-3-27b-it
 ALLOWED_ORIGIN=https://your-app-site.netlify.app
 ```
 

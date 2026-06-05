@@ -1,8 +1,9 @@
 // netlify/functions/tutor.js
 import { pagesData } from "../../src/pages-data.js";
 
-const MODEL_NAME = process.env.GEMMA_MODEL || "google/gemma-3-4b-it";
-const HF_API_URL = "https://api-inference.huggingface.co/v1/chat/completions";
+const MODEL_NAME = process.env.GEMMA_MODEL || "google/gemma-3-27b-it";
+const HF_API_URL = "https://router.huggingface.co/v1/chat/completions";
+const MAX_BODY_BYTES = 64 * 1024;
 const MAX_STUDENT_CHARS = 900;
 const MAX_CONTEXT_CHARS = 1800;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
@@ -74,6 +75,16 @@ function getClientIp(headers = {}) {
 function isRateLimited(ip) {
   const now = Date.now();
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
+
+  for (const [storedIp, timestamps] of ipRateLimitStore.entries()) {
+    const activeTimestamps = timestamps.filter((timestamp) => timestamp > windowStart);
+    if (activeTimestamps.length) {
+      ipRateLimitStore.set(storedIp, activeTimestamps);
+    } else {
+      ipRateLimitStore.delete(storedIp);
+    }
+  }
+
   const recentRequests = (ipRateLimitStore.get(ip) || []).filter((timestamp) => timestamp > windowStart);
 
   if (recentRequests.length >= RATE_LIMIT_MAX_REQUESTS) {
@@ -160,6 +171,14 @@ export async function handler(event) {
       headers: secureHeaders,
       body: JSON.stringify({ error: "Method Not Allowed" })
     };
+  }
+
+  const bodyLength = Buffer.byteLength(event.body || "", event.isBase64Encoded ? "base64" : "utf8");
+  if (bodyLength > MAX_BODY_BYTES) {
+    return json(413, {
+      error: "payload_too_large",
+      message: "Request body terlalu besar."
+    }, secureHeaders);
   }
 
   const clientIp = getClientIp(event.headers || {});

@@ -1,7 +1,18 @@
 import { useState, useEffect } from 'react';
 import { pagesData } from '../pages-data';
 
-const SAFE_ENDPOINT_RE = /^https?:\/\/[a-zA-Z0-9][-a-zA-Z0-9._]*(?::\d{1,5})?(?:\/[^\s"'<>\\]*)?$/;
+const LOCAL_TUTOR_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+function isSafeTutorEndpoint(value) {
+  try {
+    const endpoint = new URL(value);
+    const isAllowedProtocol = endpoint.protocol === "http:" || endpoint.protocol === "https:";
+    const isLocalHost = LOCAL_TUTOR_HOSTS.has(endpoint.hostname);
+    return isAllowedProtocol && isLocalHost && endpoint.pathname === "/api/tutor";
+  } catch {
+    return false;
+  }
+}
 
 export function useTutor(currentPage) {
   const [isAiActive, setIsAiActive] = useState(false);
@@ -93,10 +104,10 @@ export function useTutor(currentPage) {
     setAiAnswerDetails(null);
 
     const trimmedEndpoint = apiEndpoint.trim();
-    if (trimmedEndpoint && !SAFE_ENDPOINT_RE.test(trimmedEndpoint)) {
+    if (trimmedEndpoint && !isSafeTutorEndpoint(trimmedEndpoint)) {
       setAiLoading(false);
       setAiError(true);
-      setAiAnswer("Format URL Endpoint tidak valid. Gunakan http:// atau https:// yang benar.");
+      setAiAnswer("Format URL Endpoint tidak valid. Kosongkan untuk /api/tutor atau gunakan endpoint lokal http://localhost:8787/api/tutor.");
       return;
     }
 

@@ -105,6 +105,16 @@ function getClientIp(req) {
 function isRateLimited(ip) {
   const now = Date.now();
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
+
+  for (const [storedIp, timestamps] of ipRateLimitStore.entries()) {
+    const activeTimestamps = timestamps.filter((timestamp) => timestamp > windowStart);
+    if (activeTimestamps.length) {
+      ipRateLimitStore.set(storedIp, activeTimestamps);
+    } else {
+      ipRateLimitStore.delete(storedIp);
+    }
+  }
+
   const recentRequests = (ipRateLimitStore.get(ip) || []).filter((timestamp) => timestamp > windowStart);
 
   if (recentRequests.length >= RATE_LIMIT_MAX_REQUESTS) {
