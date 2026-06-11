@@ -90,8 +90,18 @@ export default function App() {
           </button>
         </div>
 
-        <div className="mt-8 text-[10px] text-[#6b5962] dark:text-[#d3bfc7] font-semibold tracking-wider">
-          DIBANGUN UNTUK PENDIDIKAN
+        <div className="mt-8 flex flex-col items-center space-y-2">
+          <div className="text-[10px] text-[#6b5962] dark:text-[#d3bfc7] font-semibold tracking-wider uppercase">
+            Bagian dari Ekosistem Pendidikan
+          </div>
+          <a
+            href="https://immuno-lab-pro.pages.dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blood-primary dark:text-[#ff8f8f] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blood-primary rounded px-1"
+          >
+            <span>🧪</span> Menuju Praktikum Immuno Lab Pro &rarr;
+          </a>
         </div>
       </div>
     );
@@ -102,7 +112,7 @@ export default function App() {
       
       {/* Topbar Header */}
       <header className="bg-white dark:bg-surface-dark border-b border-border-light dark:border-[#503540] w-full sticky top-0 z-40 shadow-sm transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center space-x-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blood-primary to-[#7d1420] text-white font-bold text-lg flex items-center justify-center shadow-md" aria-hidden="true">
               血
@@ -157,7 +167,7 @@ export default function App() {
       <main className="max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
         {/* Sidebar Nav List (Left - 3 Cols) */}
-        <nav className="lg:col-span-3 bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-xl p-4 shadow-sm no-print" aria-label="Daftar halaman">
+        <nav className="hidden lg:block lg:col-span-3 bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-xl p-4 shadow-sm no-print" aria-label="Daftar halaman">
           <h2 className="text-xs font-bold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] mb-3">Daftar Halaman</h2>
           <ol className="space-y-1 max-h-[460px] overflow-y-auto pr-1">
             {pagesData.map((page, index) => (
@@ -180,6 +190,22 @@ export default function App() {
           </ol>
           <div className="mt-4 p-3 bg-blood-primary/5 border border-dashed border-border-light dark:border-[#503540] rounded-lg text-[11px] leading-relaxed text-[#6b5962] dark:text-[#d3bfc7]">
             Gunakan tombol panah <strong>Kiri/Kanan</strong> pada keyboard untuk membalik halaman flipbook.
+          </div>
+
+          <div className="mt-6 p-4 bg-blood-primary/5 border border-border-light dark:border-[#503540] rounded-xl text-center">
+            <span className="text-xl mb-2 block" aria-hidden="true">🧪</span>
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] mb-1.5">Ekosistem Lab Virtual</h3>
+            <p className="text-[10px] text-[#6b5962] dark:text-[#d3bfc7] mb-3 leading-relaxed">
+              Lanjutkan ke <strong>Immuno Lab Pro</strong> untuk simulasi uji imunologi klinis tingkat lanjut.
+            </p>
+            <a
+              href="https://immuno-lab-pro.pages.dev/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block w-full text-center bg-white dark:bg-white/5 border border-border-light dark:border-[#503540] text-blood-primary dark:text-[#ff8f8f] hover:bg-slate-50 dark:hover:bg-white/10 text-[10px] font-bold py-2 px-3 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blood-primary focus-visible:ring-offset-1"
+            >
+              Buka Praktikum &rarr;
+            </a>
           </div>
         </nav>
 
@@ -239,7 +265,7 @@ export default function App() {
             key={currentPage}
             ref={bookStageRef}
             id="bookStage" 
-            className="bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-2xl p-6 shadow-md min-h-[580px] flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-blood-primary animate-fadeIn page-flip-anim"
+            className="bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-2xl p-6 shadow-md min-h-[450px] lg:min-h-[580px] flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-blood-primary animate-fadeIn page-flip-anim"
             tabIndex={0}
             aria-live="polite"
           >
@@ -312,6 +338,27 @@ export default function App() {
               visualType="blood-typing-simulator"
               simulatorProps={{ typingSample, setTypingSample }}
             />
+          </div>
+
+          {/* Ecosystem Bridge */}
+          <div className="bg-gradient-to-r from-blood-primary/5 to-transparent border border-border-light dark:border-[#503540] rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-5 no-print mt-6">
+            <div className="flex items-start gap-4">
+              <div className="text-2xl mt-0.5" aria-hidden="true">🧪</div>
+              <div>
+                <h3 className="text-sm font-bold text-blood-primary dark:text-[#ff8f8f] mb-1">Eksplorasi Lanjutan: Immuno Lab Pro</h3>
+                <p className="text-xs text-[#6b5962] dark:text-[#d3bfc7] leading-relaxed max-w-xl">
+                  Siap melakukan praktikum mendalam? Lanjutkan ke ekosistem virtual lab kami untuk mensimulasikan uji imunologi klinis dan eksperimen interaksi antigen-antibodi secara imersif.
+                </p>
+              </div>
+            </div>
+            <a
+              href="https://immuno-lab-pro.pages.dev/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 text-center bg-blood-primary hover:bg-[#9f1239] text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blood-primary focus-visible:ring-offset-2"
+            >
+              Buka Lab Virtual &rarr;
+            </a>
           </div>
         </section>
 

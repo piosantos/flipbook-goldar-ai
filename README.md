@@ -1,5 +1,13 @@
 # Flipbook Goldar AI
 
+![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=111)
+![Vite](https://img.shields.io/badge/Vite-5-646cff?logo=vite&logoColor=fff)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-38bdf8?logo=tailwindcss&logoColor=fff)
+![Cloudflare Pages](https://img.shields.io/badge/Cloudflare_Pages-Deployed-f38020?logo=cloudflarepages&logoColor=fff)
+![Tutor AI](https://img.shields.io/badge/Tutor_AI-Gemma_3_27B-b91f2f)
+
+**TL;DR: A mobile-friendly Indonesian biology flipbook for learning human blood groups with interactive visuals, quizzes, PWA support, and a locked-down Gemma-powered AI tutor.**
+
 Interactive biology flipbook for Indonesian high-school students learning human blood groups, ABO/Rh inheritance, antigen-antibody reactions, simplified red-blood-cell transfusion compatibility, and safe AI-assisted study.
 
 The project is built as a Vite + React learning application with optional Gemma-powered tutoring through either a Netlify Function or a local OpenAI-compatible model bridge.
@@ -63,6 +71,8 @@ The project is built as a Vite + React learning application with optional Gemma-
 ```
 
 ## Getting Started
+
+Prerequisite: Node.js 20.x or newer is recommended. The CI pipeline uses Node.js 20.x.
 
 Install dependencies:
 
