@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { pagesData } from '../pages-data';
 
 export function useFlipbook(bookStageRef) {
@@ -18,7 +18,7 @@ export function useFlipbook(bookStageRef) {
     }
   }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     const newVal = !darkMode;
     setDarkMode(newVal);
     if (newVal) {
@@ -28,16 +28,16 @@ export function useFlipbook(bookStageRef) {
       document.documentElement.classList.remove("dark");
       localStorage.setItem("bloodFlipbookTheme", "light");
     }
-  };
+  }, [darkMode]);
 
-  const goToPage = (idx) => {
+  const goToPage = useCallback((idx) => {
     const target = Math.max(0, Math.min(pagesData.length - 1, idx));
     setCurrentPage(target);
     if (bookStageRef.current) {
       bookStageRef.current.focus({ preventScroll: true });
     }
     return target;
-  };
+  }, [bookStageRef]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -47,7 +47,7 @@ export function useFlipbook(bookStageRef) {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentPage]);
+  }, [currentPage, goToPage]);
 
   return {
     currentPage,

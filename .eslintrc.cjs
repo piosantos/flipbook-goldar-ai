@@ -14,7 +14,7 @@ module.exports = {
   rules: {
     'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
     'react/prop-types': 'off',
-    'react-hooks/exhaustive-deps': 'off',
+    'react-hooks/exhaustive-deps': 'warn',
     'react-refresh/only-export-components': [
       'warn',
       { allowConstantExport: true },

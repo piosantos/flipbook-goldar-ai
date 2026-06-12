@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { pagesData } from '../pages-data';
 
 const LOCAL_TUTOR_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
@@ -36,7 +36,7 @@ export function useTutor(currentPage) {
     }
   }, [currentPage, isAiActive]);
 
-  const getOfflineTutorResponse = (action, studentQuestion) => {
+  const getOfflineTutorResponse = useCallback((action, studentQuestion) => {
     const page = pagesData[currentPage];
     const lowerQuestion = (studentQuestion || "").toLowerCase();
     const medicalBoundary = "Gunakan ini untuk belajar Biologi SMA saja; keputusan transfusi, kehamilan, diagnosis, atau tindakan medis harus ditangani tenaga kesehatan.";
@@ -94,9 +94,9 @@ export function useTutor(currentPage) {
       check: "Tulis satu kalimat yang membedakan antigen dan antibodi.",
       boundary: medicalBoundary
     };
-  };
+  }, [currentPage]);
 
-  const handleAiAction = async (action) => {
+  const handleAiAction = useCallback(async (action) => {
     setActiveAction(action);
     if (!isAiActive) setIsAiActive(true);
     setAiLoading(true);
@@ -178,17 +178,17 @@ export function useTutor(currentPage) {
     } finally {
       setAiLoading(false);
     }
-  };
+  }, [aiQuestion, apiEndpoint, currentPage, getOfflineTutorResponse, isAiActive]);
 
-  const handleClearAi = () => {
+  const handleClearAi = useCallback(() => {
     setAiQuestion("");
     setAiAnswerDetails(null);
     setAiError(false);
     setActiveAction("ask");
     setAiAnswer("Pertanyaan dibersihkan. Pilih aksi cepat atau tulis pertanyaan baru.");
-  };
+  }, []);
 
-  const getUiContext = () => {
+  const getUiContext = useCallback(() => {
     switch (activeAction) {
       case "case":
         return {
@@ -242,7 +242,7 @@ export function useTutor(currentPage) {
           submitAction: "ask"
         };
     }
-  };
+  }, [activeAction]);
 
   return {
     isAiActive,

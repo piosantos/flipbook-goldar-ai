@@ -63,7 +63,7 @@ export default function App() {
       setHasStarted(true);
       window.history.replaceState({}, document.title, window.location.pathname);
     }
-  }, []);
+  }, [goToPage]);
 
   const mobileTabs = [
     { key: 'materi', label: 'Materi' },
@@ -341,6 +341,8 @@ export default function App() {
                   
                   {/* Content description text column */}
                   <div className="md:col-span-7 space-y-4 text-sm leading-relaxed">
+                    {/* // Safe only because pagesData is trusted static local content. */}
+                    {/* // Do not pass user-generated, remote, or AI-generated HTML here without sanitization. */}
                     <div
                       className="prose dark:prose-invert max-w-none text-[#2b1f25] dark:text-[#fff4f6]"
                       dangerouslySetInnerHTML={{ __html: pagesData[currentPage].content }}

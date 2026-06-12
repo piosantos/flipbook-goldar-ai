@@ -22,10 +22,13 @@ The project is built as a Vite + React learning application with optional Gemma-
 - Offline-safe tutor fallback when no API endpoint is configured.
 - Installable PWA build with generated service worker and web app manifest.
 - Hardened CORS, action whitelisting, in-memory rate limiting, and upstream timeout controls for cloud and local AI endpoints.
+- Shared tutor policy modules for deterministic YMYL refusal, prompt construction, and response parsing across Netlify and Cloudflare gateways.
 - Client-side endpoint validation for custom Tutor AI URLs.
+- Mobile-first workspace tabs for Materi, Visual, Tutor, and Lab sections.
+- Optional zero-state topic links through `?topic=abo`, `?topic=rhesus`, `?topic=compatibility`, `?topic=typing`, `?topic=antigen-antibody`, and `?topic=genetics`.
 - GitHub Actions CI pipeline for lint, tests, and production builds.
-- Vitest regression coverage for transfusion compatibility expectations.
-- ESLint configuration for deterministic quality checks in a React 18 + Vite environment.
+- Vitest regression coverage for transfusion compatibility and AI tutor policy guardrails.
+- ESLint configuration for deterministic quality checks in a React 18 + Vite environment, including React Hooks dependency enforcement.
 
 ## Tech Stack
 
@@ -47,9 +50,14 @@ The project is built as a Vite + React learning application with optional Gemma-
 │   └── workflows/
 │       └── ci.yml                 # GitHub Actions CI pipeline
 ├── local-gemma-server.mjs          # Local AI bridge for OpenAI-compatible runtimes
+├── functions/
+│   └── api/
+│       └── tutor.js                # Cloudflare Pages Function AI tutor gateway
 ├── netlify/
 │   └── functions/
 │       └── tutor.js                # Netlify AI tutor gateway
+├── public/
+│   └── icons/                      # PWA manifest icons
 ├── src/
 │   ├── App.jsx                     # Main application shell
 │   ├── components/
@@ -62,8 +70,14 @@ The project is built as a Vite + React learning application with optional Gemma-
 │   ├── index.css                   # Tailwind entry and app-level styling
 │   ├── main.jsx                    # React entry point
 │   ├── pages-data.js               # Flipbook learning content
+│   ├── tutor/
+│   │   ├── tutorPolicy.js          # Shared AI tutor policy and prompt construction
+│   │   └── tutorResponse.js        # Shared AI tutor response parsing/fallback helpers
 │   └── utils/
 │       └── bloodLogic.js           # Shared blood type maps and typing patterns
+├── tests/
+│   └── tutor-policy.test.js        # YMYL and gateway policy regression tests
+├── LICENSE                         # MIT code license with content-license notice
 ├── netlify.toml                    # Netlify build and API redirect configuration
 ├── package.json                    # Scripts and dependency manifest
 ├── tailwind.config.js              # Semantic theme tokens and animations
@@ -114,9 +128,13 @@ dist/registerSW.js
 
 The manifest is configured with the app name `Flipbook Golongan Darah AI`, standalone display mode, theme color `#b91f2f`, and fallback icon paths under `/icons/`.
 
+Placeholder icon files are present in `public/icons/` so the PWA manifest resolves during release builds. Replace them with final designed icons before a polished public launch.
+
 ## Student Onboarding
 
 The app opens with a lightweight state-driven cover page that introduces the module, feature set, and learning level before rendering the main flipbook workspace. No router is used; clicking `Mulai Belajar` switches the local React state into the full reader interface.
+
+Topic deep links are intentionally stateless. If the URL includes a supported `topic` query parameter, the app opens directly to the mapped page and immediately removes the query string from browser history to avoid reload state-locking.
 
 ## Quality Checks
 
@@ -132,7 +150,7 @@ Run the verification suite:
 npm run test
 ```
 
-Current test coverage includes regression checks for the educational red-blood-cell transfusion compatibility model, including O- universal donor behavior, O- recipient restrictions, and AB+ recipient coverage.
+Current test coverage includes regression checks for the educational red-blood-cell transfusion compatibility model, including O- universal donor behavior, O- recipient restrictions, and AB+ recipient coverage. The tutor policy suite also verifies deterministic refusal/reframing for personal transfusion, pregnancy/Rh, emergency, lab-result diagnosis, and prompt-injection medical requests across both Netlify and Cloudflare gateways.
 
 ## Continuous Integration
 
@@ -192,6 +210,33 @@ ALLOWED_ORIGIN=https://your-site.netlify.app
 
 Use `.env.example` as the reference template for deployment and local setup.
 
+### Cloudflare Pages Function
+
+When deployed to Cloudflare Pages, same-origin requests to:
+
+```text
+/api/tutor
+```
+
+are handled by:
+
+```text
+functions/api/tutor.js
+```
+
+Required Cloudflare Pages environment variable:
+
+```text
+HF_TOKEN=your_hugging_face_token
+```
+
+Recommended Cloudflare Pages environment variables:
+
+```text
+GEMMA_MODEL=google/gemma-3-27b-it
+ALLOWED_ORIGIN=https://flipbook-goldar-ai.pages.dev
+```
+
 ### Local Gemma Bridge
 
 Run the local bridge:
@@ -233,6 +278,8 @@ The tutor gateway also applies learning-scope guardrails:
 - Refuses medical diagnosis, treatment, emergency, pregnancy-management, or real transfusion decision support.
 - Returns structured JSON for consistent UI rendering.
 
+The core tutor policy is centralized in `src/tutor/tutorPolicy.js`, and response parsing/fallback handling is centralized in `src/tutor/tutorResponse.js`. Both cloud gateways import these modules so policy drift is easier to test and prevent.
+
 The browser-side tutor hook also uses a 10-second request timeout and falls back to offline educational responses when a request fails or times out.
 
 ## PWA Notes
@@ -249,14 +296,18 @@ theme_color: #b91f2f
 background_color: #fff7f7
 ```
 
-The configured icon paths are:
+The configured icon paths are present in `public/icons/`:
 
 ```text
 /icons/icon-192x192.png
 /icons/icon-512x512.png
 ```
 
-Add those files under `public/icons/` before publishing if they are not already present.
+Replace the placeholder PNG files with final brand icons when final artwork is available.
+
+## License
+
+The application code is released under the MIT License. The educational biology content located in `src/pages-data.js` is licensed under CC BY-NC-SA 4.0, as noted in `LICENSE`.
 
 ## Deployment
 
