@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import VisualCard from './components/VisualCard';
 import MiniQuizCard from './components/MiniQuizCard';
 import { pagesData } from './pages-data';
@@ -7,6 +7,7 @@ import { useTutor } from './hooks/useTutor';
 
 export default function App() {
   const [hasStarted, setHasStarted] = useState(false);
+  const [mobileTab, setMobileTab] = useState('materi');
   const bookStageRef = useRef(null);
   const {
     currentPage,
@@ -43,6 +44,33 @@ export default function App() {
   const primaryNavButtonClass = `px-3 py-1.5 bg-blood-primary disabled:opacity-40 text-white rounded-lg text-xs font-semibold hover:bg-[#9f1239] transition-opacity ${focusVisibleClass}`;
   const quickActionButtonClass = `text-center bg-blood-primary/5 hover:bg-blood-primary/10 text-blood-primary dark:text-[#ff8f8f] text-[10px] py-2 px-1 border border-border-light dark:border-[#503540] rounded-lg font-bold transition-all ${focusVisibleClass}`;
   const uiContext = getUiContext();
+  const safetyDisclaimer = "Simulasi edukatif saja. Ekosistem ini memakai model ABO/Rh sederhana. Bukan perangkat klinis, alat diagnosis, atau panduan transfusi nyata.";
+
+  useEffect(() => {
+    const topicPageMap = {
+      abo: 4,
+      rhesus: 10,
+      compatibility: 12,
+      typing: 18,
+      "antigen-antibody": 3,
+      genetics: 14
+    };
+    const params = new URLSearchParams(window.location.search);
+    const topic = params.get("topic");
+
+    if (Object.prototype.hasOwnProperty.call(topicPageMap, topic)) {
+      goToPage(topicPageMap[topic]);
+      setHasStarted(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
+  const mobileTabs = [
+    { key: 'materi', label: 'Materi' },
+    { key: 'visual', label: 'Visual' },
+    { key: 'tutor', label: 'Tutor' },
+    { key: 'lab', label: 'Lab' }
+  ];
 
   if (!hasStarted) {
     return (
@@ -163,6 +191,26 @@ export default function App() {
         </div>
       </section>
 
+      <nav className="block lg:hidden bg-white dark:bg-surface-dark border-b border-border-light dark:border-[#503540] no-print" aria-label="Navigasi bagian mobile">
+        <div className="max-w-7xl mx-auto px-4 py-3 grid grid-cols-4 gap-2">
+          {mobileTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setMobileTab(tab.key)}
+              className={`min-h-10 rounded-lg border px-2 text-[11px] font-bold transition-colors ${focusVisibleClass} ${
+                mobileTab === tab.key
+                  ? 'bg-blood-primary text-white border-blood-primary'
+                  : 'bg-white dark:bg-white/5 border-border-light dark:border-[#503540] text-[#6b5962] dark:text-[#d3bfc7]'
+              }`}
+              aria-pressed={mobileTab === tab.key}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
       {/* App Workspace Shell */}
       <main className="max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
@@ -196,7 +244,10 @@ export default function App() {
             <span className="text-xl mb-2 block" aria-hidden="true">🧪</span>
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] mb-1.5">Ekosistem Lab Virtual</h3>
             <p className="text-[10px] text-[#6b5962] dark:text-[#d3bfc7] mb-3 leading-relaxed">
-              Lanjutkan ke <strong>Immuno Lab Pro</strong> untuk simulasi uji imunologi klinis tingkat lanjut.
+              Lanjutkan ke <strong>Immuno Lab Pro</strong> untuk latihan edukatif ABO/Rh sederhana.
+            </p>
+            <p className="text-[9px] text-[#6b5962] dark:text-[#d3bfc7] mb-3 leading-relaxed border-t border-border-light/40 dark:border-[#503540]/40 pt-2">
+              {safetyDisclaimer}
             </p>
             <a
               href="https://immuno-lab-pro.pages.dev/"
@@ -210,126 +261,128 @@ export default function App() {
         </nav>
 
         {/* Reader Workspace Component (Center/Right - 6 Cols) */}
-        <section className="lg:col-span-6 space-y-4" aria-label="Pembaca flipbook">
+        <section className={`${mobileTab === 'materi' || mobileTab === 'visual' || mobileTab === 'lab' ? 'block' : 'hidden'} lg:block lg:col-span-6 space-y-4`} aria-label="Pembaca flipbook">
           
-          {/* Reader toolbar navigation */}
-          <div className="bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                disabled={currentPage === 0}
-                onClick={() => goToPage(currentPage - 1)}
-                className={primaryNavButtonClass}
-                aria-label="Halaman sebelumnya"
-              >
-                &larr; Sebelumnya
-              </button>
-              <button
-                type="button"
-                disabled={currentPage === pagesData.length - 1}
-                onClick={() => goToPage(currentPage + 1)}
-                className={primaryNavButtonClass}
-                aria-label="Halaman berikutnya"
-              >
-                Berikutnya &rarr;
-              </button>
+          <div className={`${mobileTab === 'materi' ? 'space-y-4' : 'hidden'} lg:block lg:space-y-4`}>
+            {/* Reader toolbar navigation */}
+            <div className="bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-xl p-3 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  disabled={currentPage === 0}
+                  onClick={() => goToPage(currentPage - 1)}
+                  className={primaryNavButtonClass}
+                  aria-label="Halaman sebelumnya"
+                >
+                  &larr; Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPage === pagesData.length - 1}
+                  onClick={() => goToPage(currentPage + 1)}
+                  className={primaryNavButtonClass}
+                  aria-label="Halaman berikutnya"
+                >
+                  Berikutnya &rarr;
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2 text-xs">
+                <label htmlFor="reader-pageSelect" className="font-semibold text-[#6b5962] dark:text-[#d3bfc7]">Halaman:</label>
+                <select
+                  id="reader-pageSelect"
+                  value={currentPage}
+                  onChange={(e) => goToPage(Number(e.target.value))}
+                  className="border border-border-light dark:border-[#503540] rounded-lg p-1.5 bg-white dark:bg-[#2d1d26] text-[#2b1f25] dark:text-[#fff4f6] font-medium"
+                >
+                  {pagesData.map((page, idx) => (
+                    <option key={idx} value={idx}>
+                      {String(idx + 1).padStart(2, '0')} — {page.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Progress bar */}
+              <div className="w-full bg-blood-primary/10 rounded-full h-1.5 mt-1 overflow-hidden" aria-hidden="true">
+                <div
+                  className="bg-gradient-to-r from-blood-primary to-[#ff6b6b] h-full transition-all duration-300"
+                  style={{ width: `${((currentPage + 1) / pagesData.length) * 100}%` }}
+                />
+              </div>
             </div>
 
-            <div className="flex items-center space-x-2 text-xs">
-              <label htmlFor="reader-pageSelect" className="font-semibold text-[#6b5962] dark:text-[#d3bfc7]">Halaman:</label>
-              <select
-                id="reader-pageSelect"
-                value={currentPage}
-                onChange={(e) => goToPage(Number(e.target.value))}
-                className="border border-border-light dark:border-[#503540] rounded-lg p-1.5 bg-white dark:bg-[#2d1d26] text-[#2b1f25] dark:text-[#fff4f6] font-medium"
-              >
-                {pagesData.map((page, idx) => (
-                  <option key={idx} value={idx}>
-                    {String(idx + 1).padStart(2, '0')} — {page.title}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Book Stage content wrapper */}
+            <article
+              key={currentPage}
+              ref={bookStageRef}
+              id="bookStage"
+              className="bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-2xl p-6 shadow-md min-h-[450px] lg:min-h-[580px] flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-blood-primary animate-fadeIn page-flip-anim"
+              tabIndex={0}
+              aria-live="polite"
+            >
+              <div>
+                <div className="flex justify-between items-start border-b border-border-light/40 dark:border-[#503540]/40 pb-4 mb-4">
+                  <div>
+                    <h2 className="text-xl md:text-2xl font-bold tracking-tight text-[#2b1f25] dark:text-[#fff4f6]">
+                      {pagesData[currentPage].title}
+                    </h2>
+                    <p className="text-xs font-semibold text-[#6b5962] dark:text-[#d3bfc7] mt-1">
+                      {pagesData[currentPage].subtitle}
+                    </p>
+                  </div>
+                  <div className="bg-blood-primary/10 text-blood-primary dark:text-[#ff8f8f] text-xs font-mono font-bold px-2.5 py-1 rounded-full border border-blood-primary/20">
+                    {currentPage + 1}/{pagesData.length}
+                  </div>
+                </div>
 
-            {/* Progress bar */}
-            <div className="w-full bg-blood-primary/10 rounded-full h-1.5 mt-1 overflow-hidden" aria-hidden="true">
-              <div 
-                className="bg-gradient-to-r from-blood-primary to-[#ff6b6b] h-full transition-all duration-300"
-                style={{ width: `${((currentPage + 1) / pagesData.length) * 100}%` }}
-              />
-            </div>
+                {/* Grid content mockup */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start my-4">
+                  
+                  {/* Content description text column */}
+                  <div className="md:col-span-7 space-y-4 text-sm leading-relaxed">
+                    <div
+                      className="prose dark:prose-invert max-w-none text-[#2b1f25] dark:text-[#fff4f6]"
+                      dangerouslySetInnerHTML={{ __html: pagesData[currentPage].content }}
+                    />
+
+                    {pagesData[currentPage].remember && (
+                      <div className="p-3 bg-blood-primary/5 border border-border-light dark:border-[#503540] rounded-xl border-l-4 border-l-blood-primary dark:border-l-[#ff6b6b]">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] mb-1">Ingat!</h3>
+                        <p className="text-xs text-[#6b5962] dark:text-[#d3bfc7]">{pagesData[currentPage].remember}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Visual card content column */}
+                  <div className="md:col-span-5 flex flex-col items-center justify-center">
+                    <VisualCard
+                      visualType={pagesData[currentPage].visualType}
+                      visualProps={pagesData[currentPage].visualProps}
+                      compatibilityProps={{ recipient, setRecipient, donor, setDonor }}
+                      simulatorProps={{ typingSample, setTypingSample }}
+                      currentPage={currentPage}
+                      pageData={pagesData[currentPage]}
+                      idx={currentPage}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Embedded Mini-Quiz Container if page has it */}
+              {pagesData[currentPage].quiz && (
+                <MiniQuizCard
+                  quiz={pagesData[currentPage].quiz}
+                  pageIndex={currentPage}
+                  quizAnswers={quizAnswers}
+                  setQuizAnswers={setQuizAnswers}
+                />
+              )}
+            </article>
           </div>
 
-          {/* Book Stage content wrapper */}
-          <article 
-            key={currentPage}
-            ref={bookStageRef}
-            id="bookStage" 
-            className="bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-2xl p-6 shadow-md min-h-[450px] lg:min-h-[580px] flex flex-col justify-between focus:outline-none focus:ring-2 focus:ring-blood-primary animate-fadeIn page-flip-anim"
-            tabIndex={0}
-            aria-live="polite"
-          >
-            <div>
-              <div className="flex justify-between items-start border-b border-border-light/40 dark:border-[#503540]/40 pb-4 mb-4">
-                <div>
-                  <h2 className="text-xl md:text-2xl font-bold tracking-tight text-[#2b1f25] dark:text-[#fff4f6]">
-                    {pagesData[currentPage].title}
-                  </h2>
-                  <p className="text-xs font-semibold text-[#6b5962] dark:text-[#d3bfc7] mt-1">
-                    {pagesData[currentPage].subtitle}
-                  </p>
-                </div>
-                <div className="bg-blood-primary/10 text-blood-primary dark:text-[#ff8f8f] text-xs font-mono font-bold px-2.5 py-1 rounded-full border border-blood-primary/20">
-                  {currentPage + 1}/{pagesData.length}
-                </div>
-              </div>
-
-              {/* Grid content mockup */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start my-4">
-                
-                {/* Content description text column */}
-                <div className="md:col-span-7 space-y-4 text-sm leading-relaxed">
-                  <div 
-                    className="prose dark:prose-invert max-w-none text-[#2b1f25] dark:text-[#fff4f6]"
-                    dangerouslySetInnerHTML={{ __html: pagesData[currentPage].content }}
-                  />
-                  
-                  {pagesData[currentPage].remember && (
-                    <div className="p-3 bg-blood-primary/5 border border-border-light dark:border-[#503540] rounded-xl border-l-4 border-l-blood-primary dark:border-l-[#ff6b6b]">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] mb-1">Ingat!</h3>
-                      <p className="text-xs text-[#6b5962] dark:text-[#d3bfc7]">{pagesData[currentPage].remember}</p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Visual card content column */}
-                <div className="md:col-span-5 flex flex-col items-center justify-center">
-                  <VisualCard 
-                    visualType={pagesData[currentPage].visualType} 
-                    visualProps={pagesData[currentPage].visualProps}
-                    compatibilityProps={{ recipient, setRecipient, donor, setDonor }}
-                    simulatorProps={{ typingSample, setTypingSample }}
-                    currentPage={currentPage}
-                    pageData={pagesData[currentPage]}
-                    idx={currentPage}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Embedded Mini-Quiz Container if page has it */}
-            {pagesData[currentPage].quiz && (
-              <MiniQuizCard 
-                quiz={pagesData[currentPage].quiz} 
-                pageIndex={currentPage}
-                quizAnswers={quizAnswers}
-                setQuizAnswers={setQuizAnswers}
-              />
-            )}
-          </article>
-
           {/* Render layout simulation controls below reader on desktop */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 no-print">
+          <div className={`${mobileTab === 'visual' ? 'grid' : 'hidden'} lg:grid grid-cols-1 md:grid-cols-2 gap-4 no-print`}>
             <VisualCard
               visualType="compatibility-tool"
               compatibilityProps={{ recipient, setRecipient, donor, setDonor }}
@@ -341,13 +394,16 @@ export default function App() {
           </div>
 
           {/* Ecosystem Bridge */}
-          <div className="bg-gradient-to-r from-blood-primary/5 to-transparent border border-border-light dark:border-[#503540] rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-5 no-print mt-6">
+          <div className={`${mobileTab === 'lab' ? 'flex' : 'hidden'} lg:flex bg-gradient-to-r from-blood-primary/5 to-transparent border border-border-light dark:border-[#503540] rounded-xl p-5 flex-col sm:flex-row items-center justify-between gap-5 no-print mt-6`}>
             <div className="flex items-start gap-4">
               <div className="text-2xl mt-0.5" aria-hidden="true">🧪</div>
               <div>
                 <h3 className="text-sm font-bold text-blood-primary dark:text-[#ff8f8f] mb-1">Eksplorasi Lanjutan: Immuno Lab Pro</h3>
                 <p className="text-xs text-[#6b5962] dark:text-[#d3bfc7] leading-relaxed max-w-xl">
-                  Siap melakukan praktikum mendalam? Lanjutkan ke ekosistem virtual lab kami untuk mensimulasikan uji imunologi klinis dan eksperimen interaksi antigen-antibodi secara imersif.
+                  Lanjutkan ke lab virtual edukatif untuk melatih penentuan golongan darah, reaksi antigen-antibodi, dan kecocokan donor berdasarkan model ABO/Rh sederhana.
+                </p>
+                <p className="text-[10px] text-[#6b5962] dark:text-[#d3bfc7] leading-relaxed max-w-xl mt-2 border-t border-border-light/40 dark:border-[#503540]/40 pt-2">
+                  {safetyDisclaimer}
                 </p>
               </div>
             </div>
@@ -363,7 +419,7 @@ export default function App() {
         </section>
 
         {/* AI Tutor Panel Sidebar (Right - 3 Cols) */}
-        <aside className="lg:col-span-3 bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-xl p-4 shadow-sm space-y-4 no-print" aria-label="Asisten Tutor AI">
+        <aside className={`${mobileTab === 'tutor' ? 'block' : 'hidden'} lg:block lg:col-span-3 bg-white dark:bg-surface-dark border border-border-light dark:border-[#503540] rounded-xl p-4 shadow-sm space-y-4 no-print`} aria-label="Asisten Tutor AI">
           <div className="flex justify-between items-center border-b border-border-light/40 dark:border-[#503540]/40 pb-3">
             <div>
               <h2 className="text-sm font-bold">Tutor AI Opsional</h2>
@@ -384,6 +440,11 @@ export default function App() {
           <p className="text-xs text-[#6b5962] dark:text-[#d3bfc7] leading-relaxed">
             Menyediakan pertanyaan pemahaman dan pendalaman konsep biologi berdasarkan halaman yang sedang dibuka.
           </p>
+
+          <div className="p-2.5 border border-border-light dark:border-[#503540] bg-blood-primary/5 rounded-lg text-[10px] leading-relaxed text-[#6b5962] dark:text-[#d3bfc7]">
+            <span className="font-extrabold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] block mb-0.5">Batas Aman:</span>
+            {safetyDisclaimer}
+          </div>
 
           {/* Quick Action Grid */}
           <div className="grid grid-cols-2 gap-1.5">
@@ -418,8 +479,8 @@ export default function App() {
 
           {/* Endpoint Setup */}
           <details className="group border border-border-light dark:border-[#503540] rounded-lg bg-slate-50 dark:bg-white/5 overflow-hidden text-xs">
-            <summary className="p-2 cursor-pointer font-bold text-[#6b5962] dark:text-[#d3bfc7] select-none hover:bg-slate-100 dark:hover:bg-white/5 flex justify-between items-center">
-              <span>Pengaturan Endpoint API</span>
+            <summary className={`p-2 cursor-pointer font-bold text-[#6b5962] dark:text-[#d3bfc7] select-none hover:bg-slate-100 dark:hover:bg-white/5 flex justify-between items-center ${focusVisibleClass}`}>
+              <span>Pengaturan Lanjutan — Guru / Developer</span>
               <span className="text-[10px] group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div className="p-3 border-t border-border-light dark:border-[#503540] space-y-2 bg-white dark:bg-surface-dark">
@@ -480,7 +541,7 @@ export default function App() {
           <div className="p-2.5 border border-border-light dark:border-[#503540] bg-white dark:bg-[#2d1d26]/40 rounded-lg text-[10px] leading-relaxed">
             <span className="font-extrabold uppercase tracking-wider text-blood-primary dark:text-[#ff8f8f] block mb-0.5">Disclaimer Medis:</span>
             <p className="text-[#6b5962] dark:text-[#d3bfc7]">
-              Tutor AI hanya ditujukan untuk tujuan pembelajaran Kurikulum Biologi SMA. Ini bukan petunjuk medis klinis, diagnosis, atau rujukan penanganan inkompatibilitas rhesus kehamilan.
+              {safetyDisclaimer}
             </p>
           </div>
         </aside>

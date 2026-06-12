@@ -34,7 +34,7 @@ const TOPIC_KEYWORDS = [
   "alel", "ia", "ib", "kodominan", "resesif", "uji darah", "serum"
 ];
 
-const MEDICAL_BOUNDARY_RE = /\b(diagnosis|diagnosa|obat|terapi|pengobatan|darurat|emergency|sakit|penyakit|gejala|pasien saya|hasil lab|hamil|kehamilan|janin|transfusi nyata|rumah sakit|dokter|dosis)\b/i;
+const MEDICAL_BOUNDARY_RE = /\b(diagnosis|diagnosa|obat|terapi|pengobatan|darurat|emergency|sakit|penyakit|gejala|pasien saya|hasil lab|hamil|kehamilan|janin|transfusi nyata|rumah sakit|dokter|dosis)\b|\b(saya|aku|kami|pasien)\b[\s\S]{0,120}\b(transfusi|donor|hasil lab|anti-d|diagnosis|diagnosa)\b|\b(transfusi|donor|hasil lab|anti-d)\b[\s\S]{0,120}\b(saya|aku|kami|pasien)\b/i;
 
 class HttpConfigurationError extends Error {
   constructor(message) {
@@ -192,12 +192,13 @@ export async function handler(event) {
   try {
     const payload = JSON.parse(event.body || "{}");
     const page = getPage(Number(payload.page?.index));
-    const studentQuestion = truncate(payload.studentQuestion, MAX_STUDENT_CHARS);
+    const rawStudentQuestion = String(payload.studentQuestion || "");
+    const studentQuestion = truncate(rawStudentQuestion, MAX_STUDENT_CHARS);
     const action = truncate(payload.action, 40);
     const actionInstruction = ACTION_INSTRUCTIONS[action] || "Jawab pertanyaan siswa berdasarkan halaman ini.";
     const pageText = truncate(stripHtml(page.content), MAX_CONTEXT_CHARS);
 
-    if (MEDICAL_BOUNDARY_RE.test(studentQuestion)) {
+    if (MEDICAL_BOUNDARY_RE.test(rawStudentQuestion)) {
       return json(200, scopedResponse(
         "Batasan Pembelajaran",
         "Saya bisa membantu menjelaskan konsep biologi golongan darah, tetapi tidak bisa memberi keputusan medis.",
