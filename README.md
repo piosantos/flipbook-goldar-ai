@@ -126,9 +126,9 @@ dist/sw.js
 dist/registerSW.js
 ```
 
-The manifest is configured with the app name `Flipbook Golongan Darah AI`, standalone display mode, theme color `#b91f2f`, and fallback icon paths under `/icons/`.
+The manifest is configured with the app name `Flipbook Golongan Darah AI`, standalone display mode, theme color `#b91f2f`, and an SVG icon path under `/icons/`.
 
-Placeholder icon files are present in `public/icons/` so the PWA manifest resolves during release builds. Replace them with final designed icons before a polished public launch.
+The PWA icon is a solid SVG mark in `public/icons/icon.svg`, and `index.html` also exposes it through favicon, Apple touch icon, and Safari mask icon tags.
 
 ## Student Onboarding
 
@@ -296,14 +296,13 @@ theme_color: #b91f2f
 background_color: #fff7f7
 ```
 
-The configured icon paths are present in `public/icons/`:
+The configured icon path is present in `public/icons/` and is mapped to both required manifest sizes:
 
 ```text
-/icons/icon-192x192.png
-/icons/icon-512x512.png
+/icons/icon.svg
 ```
 
-Replace the placeholder PNG files with final brand icons when final artwork is available.
+The SVG renders a solid `#b91f2f` background with a bold white `G`, avoiding transparent placeholder behavior on PWA install surfaces.
 
 ## License
 
